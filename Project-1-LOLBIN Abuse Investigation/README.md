@@ -1,148 +1,141 @@
 
-# Suspicious mshta.exe Execution
+# SOC Investigation – Windows Activity Analysis Using Sysmon
 
-## 📌 Executive Summary
+## 1. Project Overview
 
-This project documents the investigation of a suspicious `mshta.exe` execution in a controlled lab environment using Sysmon telemetry. The activity simulated a Living-off-the-Land Binary (LOLBIN) attack scenario where mshta.exe was used to execute remote content.
+This project focuses on investigating Windows activities using Sysmon and Windows Event Viewer. A set of controlled activities was performed in a Windows 10 virtual machine to understand how Sysmon records process creation, file creation, network connections, and registry modifications.
 
-The investigation identified:
+The objective was to examine these events from a SOC analyst's perspective, understand the information recorded in each event, and identify activities that may require further investigation.
 
-- Suspicious process execution  
-- Outbound network communication  
-- File creation activity  
-- Persistence via registry run key  
+## 2. Lab Environment
 
-All findings were correlated into a timeline and mapped to MITRE ATT&CK techniques.
+- **Operating System:** Windows 10 Virtual Machine
+- **Monitoring Tool:** Sysmon
+- **Log Analysis Tool:** Windows Event Viewer
+- **Activity Source:** Command Prompt, PowerShell, and Notepad
 
----
+## 3. Investigation and Event Analysis
 
-## 🎯 Objective
+### 3.1 Process Creation – Sysmon Event ID 1
 
-To simulate and investigate a potential LOLBIN-based attack using `mshta.exe` and analyze endpoint telemetry using Sysmon logs.
+**Activity Performed:**
 
----
+The Windows utility `mshta.exe` was launched from Command Prompt using the following command:
 
-## 🧪 Lab Environment
+```cmd
+mshta.exe about:blank
+```
 
-- Windows 10 Virtual Machine  
-- Sysmon installed and configured  
-- Windows Event Viewer for log analysis  
-- Controlled simulation (no real malware)  
+**Investigation:**
 
----
+Sysmon Event ID 1 (Process Create) recorded the execution of `mshta.exe`. The event provided details such as the process image path, command line, user account, and parent process.
 
-## ⚙️ Tools Used
+The recorded parent process was `cmd.exe`, indicating that MSHTA was launched through Command Prompt.
 
-- Sysmon  
-- Windows Event Viewer  
-- MITRE ATT&CK Framework  
+MSHTA is a legitimate Windows utility that can be abused to execute HTA content. However, in this lab, it was launched only with `about:blank`. No HTA file, remote content, or malicious payload was executed. Therefore, this event demonstrates process monitoring rather than confirmed malicious execution.
 
----
+**Evidence – Sysmon Event ID 1**
 
-## 🔍 Investigation Methodology
+![MSHTA Process Creation](mshta_execution.png)
 
-1. Generate suspicious activity using mshta.exe  
-2. Monitor Sysmon logs for related events  
-3. Identify process, network, file, and registry activity  
-4. Correlate events into a timeline  
-5. Map findings to MITRE ATT&CK  
+### 3.2 File Creation – Sysmon Event ID 11
 
----
+**Activity Performed:**
 
-## 🕒 Investigation Timeline
+A test file named `update.exe` was created in the Public directory using Notepad.
 
-### 1️⃣ Process Execution
-- **Event ID:** Sysmon 1  
-- `mshta.exe` executed with suspicious command line  
-- Parent-child process relationship analyzed
+File location:
 
-### Evidence — Malicious mshta Execution
+```text
+C:\Users\Public\update.exe
+```
 
-![Malicious mshta Execution](Evidence/01_mshta_execution.png) 
+**Investigation:**
 
----
+Sysmon Event ID 11 (FileCreate) recorded the creation of the file. The event identified Notepad as the process responsible for creating it and recorded the target file path.
 
-### 2️⃣ Network Connection
-- **Event ID:** Sysmon 3  
-- Outbound connection observed from mshta.exe  
-- Indicates possible payload retrieval or C2 communication
+Files created in commonly accessible directories with executable-looking extensions may deserve further investigation, especially when their origin or purpose is unclear.
 
-### Evidence — Malicious Network Connection
+In this lab, `update.exe` contained plain text only. It was not a real executable and was not executed. The filename alone does not establish that the file was malware.
 
-![Network Connection](Evidence/03_Network_connection.png)
+**Evidence – Sysmon Event ID 11**
 
----
+![File Creation](File_creation.png)
 
-### 3️⃣ File Creation
-- **Event ID:** Sysmon 11  
-- File dropped on system  
-- Suggests payload staging
+### 3.3 Network Connection – Sysmon Event ID 3
 
-  ### Evidence — Suspicious File Creation
+**Activity Performed:**
 
-![Suspicious File Creation](Evidence/02_File_creation.png)
+A test HTTP request was generated using PowerShell:
 
----
+```powershell
+Invoke-WebRequest http://example.com
+```
 
-### 4️⃣ Persistence Mechanism
-- **Event ID:** Sysmon 13  
-- Registry Run Key created  
-- Indicates attempt to maintain persistence
+**Investigation:**
 
-### Evidence — Registry Persistence Mechanism
+Sysmon Event ID 3 (NetworkConnect) recorded the network connection associated with the PowerShell activity.
 
-![Registry Persistence](Evidence/04_Registry_persistence.png)
+The event provides useful network information, including the process responsible for the connection, source and destination addresses, ports, and protocol.
 
----
+For a SOC analyst, this information can help investigate unexpected outbound connections and correlate network activity with process execution.
 
-## 🗺 MITRE ATT&CK Mapping
+The connection in this exercise was generated separately from the MSHTA and file-creation activities. It was normal test traffic to `example.com`, not evidence of command-and-control communication or data exfiltration.
 
-| Technique | Description |
-|---------|------------|
-| T1218.005 | Mshta (Signed Binary Proxy Execution) |
-| T1105 | Ingress Tool Transfer |
-| T1547.001 | Registry Run Keys / Startup Folder |
+**Evidence – Sysmon Event ID 3**
 
----
+![Network Connection](Network_connection.png)
 
-## 🚨 Detection Opportunities
+### 3.4 Registry Modification – Sysmon Event ID 13
 
-- Alert on mshta.exe executing remote URLs  
-- Monitor outbound connections from mshta.exe  
-- Detect registry run key creation for persistence  
-- Investigate unusual parent-child process chains involving mshta.exe  
+**Activity Performed:**
 
----
+A simulated Run-key entry was added to the current user's registry using the following command:
 
-## 🧠 Lessons Learned
+```cmd
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Updater /t REG_SZ /d "C:\Users\Public\update.exe" /f
+```
 
-- LOLBins can be abused to evade defenses  
-- Sysmon provides valuable endpoint visibility  
-- Multi-event correlation is key in SOC investigations  
-- Even simple tools can simulate realistic attack chains  
+**Investigation:**
 
+Sysmon Event ID 13 (RegistryEvent – Value Set) recorded the registry value modification.
 
----
+The event showed the registry target:
 
+```text
+HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Updater
+```
 
-## ✅ Conclusion
+`HKCU` stands for **HKEY_CURRENT_USER**. It refers to the registry settings associated with the currently logged-in user.
 
-The investigation successfully identified suspicious activity consistent with LOLBIN abuse and persistence techniques. This project demonstrates practical SOC skills in endpoint log analysis, event correlation, and MITRE ATT&CK mapping.
+The `Run` key is commonly used by Windows applications to configure programs that start when a user logs in. Therefore, unexpected changes to this location can be relevant when investigating possible persistence activity.
 
----
+In this lab, the value was configured to point to the previously created `update.exe` test file. Since that file contained plain text and was not executable, successful program execution or persistence was not demonstrated.
 
+**Evidence – Sysmon Event ID 13**
 
-## Analyst Observations (Unique Findings)
+![Registry Modification](Registry_persistence.png)
 
-During the investigation, several behaviors helped confirm how legitimate system tools can be abused during attacks:
+## 4. Key Investigation Findings
 
-- The execution of `mshta.exe` demonstrated how trusted Windows binaries can be leveraged to execute remote or malicious content without introducing new executables to the system.
-- Network activity was observed immediately after process execution, showing how attackers may retrieve payloads or establish communication using legitimate processes.
-- File creation events indicated staging behavior where additional content may be stored locally after execution.
-- Registry Run Key creation showed how persistence mechanisms can be implemented using native Windows features.
-- Correlating process execution, network activity, file creation, and registry modification events helped reconstruct the full attack sequence.
+- Sysmon successfully recorded the four activities performed during the lab.
+- Event ID 1 captured the execution of `mshta.exe`.
+- Event ID 11 recorded the creation of the test file.
+- Event ID 3 captured the separate PowerShell network connection.
+- Event ID 13 recorded the modification of the user's Run registry key.
+- The registry modification represented a simulated persistence configuration, not confirmed malware persistence.
+- No actual malware execution, command-and-control activity, or system compromise was established.
 
-### Analyst Insight
-This simulation highlighted how Living-off-the-Land techniques allow attackers to blend malicious activity into normal system operations. Understanding how legitimate tools like `mshta.exe` behave during abuse is critical for detecting stealthy attack techniques in real SOC environments.
+## 5. MITRE ATT&CK Mapping
 
- ---
+**T1547.001 – Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder**
+
+This technique is relevant to the simulated modification of the current user's Windows Run registry key.
+
+## 6. Conclusion
+
+This project provided practical experience in collecting and investigating Windows security telemetry using Sysmon and Event Viewer.
+
+By examining process creation, file creation, network connections, and registry modifications, I learned how different Sysmon event types provide useful information during endpoint investigations.
+
+The exercise also demonstrated why SOC analysts must examine the context of an event before classifying an activity as malicious.
