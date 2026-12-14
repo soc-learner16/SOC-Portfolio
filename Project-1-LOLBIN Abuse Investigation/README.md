@@ -60,7 +60,7 @@ In this lab, `update.exe` contained plain text only. It was not a real executabl
 
 **Evidence – Sysmon Event ID 11**
 
-![File Creation](File_creation.png)
+![File Creation](Evidence/File_creation.png)
 
 ### 3.3 Network Connection – Sysmon Event ID 3
 
@@ -84,7 +84,7 @@ The connection in this exercise was generated separately from the MSHTA and file
 
 **Evidence – Sysmon Event ID 3**
 
-![Network Connection](Network_connection.png)
+![Network Connection](Evidence/Network_connection.png)
 
 ### 3.4 Registry Modification – Sysmon Event ID 13
 
@@ -114,7 +114,7 @@ In this lab, the value was configured to point to the previously created `update
 
 **Evidence – Sysmon Event ID 13**
 
-![Registry Modification](Registry_persistence.png)
+![Registry Modification](Evidence/Registry_persistence.png)
 
 ## 4. Key Investigation Findings
 
