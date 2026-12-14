@@ -36,7 +36,7 @@ MSHTA is a legitimate Windows utility that can be abused to execute HTA content.
 
 **Evidence – Sysmon Event ID 1**
 
-![MSHTA Process Creation](mshta_execution.png)
+![MSHTA Process Creation](Evidence/mshta_execution.png)
 
 ### 3.2 File Creation – Sysmon Event ID 11
 
